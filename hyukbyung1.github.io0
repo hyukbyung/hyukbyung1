@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>프로젝트 안내 챗봇 | 식민지 역사와 오늘의 격차</title>
+<style>
+  * { box-sizing: border-box; font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif; }
+  body { background-color: #f0f2f5; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; }
+  .chat-container { width: 100%; max-width: 480px; height: 90vh; background: #ffffff; border-radius: 16px; box-shadow: 0 8px 24px rgba(0,0,0,0.1); display: flex; flex-direction: column; overflow: hidden; }
+  .chat-header { background: #1e3a8a; color: white; padding: 18px 20px; }
+  .chat-header h1 { font-size: 16px; margin: 0 0 4px 0; }
+  .chat-header p { font-size: 12px; margin: 0; opacity: 0.85; }
+  .chat-messages { flex: 1; padding: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; background: #f8fafc; }
+  .message { max-width: 85%; padding: 12px 16px; border-radius: 14px; font-size: 14px; line-height: 1.55; word-break: keep-all; }
+  .bot { background: #ffffff; color: #1e293b; border: 1px solid #e2e8f0; align-self: flex-start; border-bottom-left-radius: 4px; }
+  .user { background: #2563eb; color: white; align-self: flex-end; border-bottom-right-radius: 4px; }
+  .quick-replies { padding: 10px 16px; background: #ffffff; border-top: 1px solid #e2e8f0; display: flex; gap: 8px; overflow-x: auto; }
+  .quick-btn { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; border-radius: 20px; padding: 6px 12px; font-size: 12px; white-space: nowrap; cursor: pointer; transition: 0.2s; }
+  .quick-btn:hover { background: #dbeafe; }
+  .chat-input { display: flex; padding: 12px; background: #ffffff; border-top: 1px solid #e2e8f0; gap: 8px; }
+  .chat-input input { flex: 1; padding: 10px 14px; border: 1px solid #cbd5e1; border-radius: 20px; outline: none; font-size: 14px; }
+  .chat-input input:focus { border-color: #2563eb; }
+  .chat-input button { background: #2563eb; color: white; border: none; padding: 0 18px; border-radius: 20px; font-weight: bold; cursor: pointer; }
+  .chat-input button:hover { background: #1d4ed8; }
+</style>
+</head>
+<body>
+
+<div class="chat-container">
+  <div class="chat-header">
+    <h1>📊 데이터 과학 프로젝트 안내 챗봇</h1>
+    <p>「식민지 역사는 오늘의 격차에 어떤 흔적을 남겼을까」</p>
+  </div>
+  <div class="chat-messages" id="messages">
+    <div class="message bot">
+      안녕하세요! <b>「식민지 역사는 오늘의 격차에 어떤 흔적을 남겼을까」</b> 프로젝트 안내 챗봇입니다.<br><br>
+      12개국 33년(1990~2022) 데이터를 통해 분석한 경제·교육·전기 인프라 격차에 대해 궁금한 점을 물어보세요!
+    </div>
+  </div>
+  <div class="quick-replies">
+    <button class="quick-btn" onclick="sendQuick('연구 목표와 대상 국가가 궁금해')">🎯 연구 목표 & 12개국</button>
+    <button class="quick-btn" onclick="sendQuick('소득 격차는 얼마나 줄었어?')">💰 소득 격차 변화</button>
+    <button class="quick-btn" onclick="sendQuick('회귀분석 결과와 한국 사례 알려줘')">📈 회귀분석 & 한국 사례</button>
+    <button class="quick-btn" onclick="sendQuick('ODA와 공정무역은 왜 제안했어?')">🤝 해결 방향 & 한계점</button>
+  </div>
+  <div class="chat-input">
+    <input type="text" id="userInput" placeholder="질문을 입력하세요..." onkeypress="if(event.key==='Enter') sendMessage()">
+    <button onclick="sendMessage()">전송</button>
+  </div>
+</div>
+
+<script>
+const knowledgeBase = [
+  {
+    keywords: ["목표", "질문", "국가", "12개국", "데이터", "출처", "전처리"],
+    answer: `<b>📌 연구 목표 및 데이터 구성</b><br><br>
+    • <b>연구 질문 Q1:</b> 식민지 경험국과 비식민지국의 격차는 얼마나 큰가?<br>
+    • <b>연구 질문 Q2:</b> 그 격차는 교육·전기 인프라 차이로 얼마나 설명되는가?<br><br>
+    <b>📊 분석 데이터 (1990~2022년, 총 396행)</b><br>
+    • <b>지배국·비식민지국(5개국):</b> 영국, 프랑스, 네덜란드, 일본, 태국<br>
+    • <b>식민지 경험국(7개국):</b> 대한민국, 인도네시아, 필리핀, 인도, 나이지리아, 가나, 케냐<br>
+    • <i>Our World in Data</i>의 1인당 GDP(로그 변환), 평균 교육 연수, 전기 접근성 데이터를 사용했으며 결측치 23건은 인접 연도 값으로 보완했습니다.<br><br>
+    👉 이어서 <b>'소득 격차 변화'</b>나 <b>'회귀분석 결과'</b>에 대해 물어보실래요?`
+  },
+  {
+    keywords: ["소득", "격차", "배", "상관계수", "eda", "탐색"],
+    answer: `<b>💰 탐색적 데이터 분석(EDA) 주요 결과</b><br><br>
+    • <b>소득 격차 축소:</b> 두 그룹 간 평균 소득 격차는 1990년 <b>5.8배</b>에서 2022년 <b>3.1배</b>($36,366 vs $11,854)로 좁혀졌지만 여전히 큽니다.<br>
+    • <b>교육과 소득의 관계:</b> 2022년 기준 평균 교육 연수와 소득의 상관계수는 <b>r = 0.92</b>로 매우 강한 양의 상관관계를 보입니다.<br>
+    • <b>대한민국의 특징:</b> 조사 대상 식민지 경험국 중 유일하게 고소득 그룹에 속합니다.<br><br>
+    👉 이 격차가 교육과 전기로 얼마나 설명되는지 <b>'회귀분석 결과'</b>에서 확인해 볼까요?`
+  },
+  {
+    keywords: ["회귀", "수식", "오차", "한국", "대한민국", "케냐", "모델", "설명력", "r2"],
+    answer: `<b>📈 회귀분석 모델링 및 주요 발견</b><br><br>
+    • <b>회귀식:</b> ln(1인당 GDP) = 5.976 + 0.204×교육연수 + 0.0198×전기접근성 (설명력 R² = 0.82)<br>
+    • <b>영향력:</b> 교육 연수 1년 증가 시 소득 <b>+22.6%</b>, 전기 접근성 10%p 증가 시 소득 <b>+21.9%</b> 상승 경향을 보입니다.<br><br>
+    <b>🔍 핵심 발견 2가지</b><br>
+    1. 전체 격차(-82.4%)의 약 3분의 2가 교육·인프라 차이와 겹치며, 이를 감안해도 <b>-44.4%의 격차</b>가 남습니다.<br>
+    2. 2022년 예측 오차 분석 시 케냐(+188%), 필리핀(+142%) 등은 교육·인프라 대비 실제 소득이 낮았으나, <b>대한민국(-8%)</b>은 인프라 수준만큼 소득이 따라온 예외적 사례였습니다.<br><br>
+    👉 남은 격차를 줄이기 위한 <b>'ODA와 공정무역 제안 이유'</b>도 알아볼까요?`
+  },
+  {
+    keywords: ["oda", "공정무역", "결론", "한계", "해결", "sdg", "원조"],
+    answer: `<b>🤝 지속가능한 국제 협력 방향 및 연구의 한계</b><br><br>
+    • <b>ODA(공적개발원조):</b> 격차의 큰 부분이 교육·전기와 겹치므로 <b>SDG 4(양질의 교육)</b>와 <b>SDG 7(깨끗한 에너지)</b> 중심의 지원이 효과적입니다.<br>
+    • <b>공정무역:</b> 교육과 인프라만으로는 풀리지 않는 구조적 격차(-44.4%)를 해소하기 위해 불평등한 무역 구조 개선(SDG 10)이 병행되어야 합니다.<br><br>
+    <b>⚠️ 연구의 한계점</b><br>
+    • 변수 간 '함께 움직이는 관계(상관관계)'일 뿐 직접적인 인과관계를 증명한 것은 아닙니다.<br>
+    • 교육의 질이나 전력 공급의 안정성(정전 빈도 등)은 반영되지 못했습니다.`
+  }
+];
+
+function addMessage(text, sender) {
+  const msgDiv = document.createElement('div');
+  msgDiv.className = `message ${sender}`;
+  msgDiv.innerHTML = text;
+  const container = document.getElementById('messages');
+  container.appendChild(msgDiv);
+  container.scrollTop = container.scrollHeight;
+}
+
+function getBotResponse(input) {
+  const lower = input.toLowerCase();
+  for (let item of knowledgeBase) {
+    if (item.keywords.some(k => lower.includes(k))) {
+      return item.answer;
+    }
+  }
+  return `질문해 주셔서 감사합니다! 해당 질문에 대해서는 프로젝트의 4가지 핵심 영역 중 하나를 선택해 보시면 더 정확한 데이터를 안내해 드릴 수 있어요.<br><br>
+  • <b>연구 목표 및 12개국 데이터</b><br>
+  • <b>소득 격차 변화 (1990 vs 2022)</b><br>
+  • <b>회귀분석 결과 및 국가별 예측 오차</b><br>
+  • <b>ODA·공정무역 제안 및 연구 한계점</b>`;
+}
+
+function sendMessage() {
+  const inputEl = document.getElementById('userInput');
+  const text = inputEl.value.trim();
+  if (!text) return;
+  addMessage(text, 'user');
+  inputEl.value = '';
+  setTimeout(() => addMessage(getBotResponse(text), 'bot'), 300);
+}
+
+function sendQuick(text) {
+  addMessage(text, 'user');
+  setTimeout(() => addMessage(getBotResponse(text), 'bot'), 300);
+}
+</script>
+</body>
+</html>
